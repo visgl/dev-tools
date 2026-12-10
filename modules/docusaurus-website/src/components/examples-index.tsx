@@ -41,8 +41,11 @@ const ExampleCard = styled.a`
   &:hover {
     box-shadow: var(--ifm-global-shadow-md);
   }
-  &:hover img {
-    filter: contrast(0.2);
+  /* The dimmed thumbnail is the backdrop of the hover title; touch screens show a caption instead. */
+  @media (hover: hover) {
+    &:hover img {
+      filter: contrast(0.2);
+    }
   }
   ${isMobile} {
     width: 33%;
