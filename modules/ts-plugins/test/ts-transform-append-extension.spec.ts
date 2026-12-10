@@ -15,6 +15,15 @@ const throttle = await import("lodash.throttle");
 const Matrix4 = import("./math/matrix4");
 import("./shaders").then((modules) => { });`;
 
+const input3 = `\
+export declare const defaultProps: Required<import("./canvas-surface").CanvasProps>;
+export declare const props: import("../..").LightingProps;
+export declare const parent: typeof import("..");
+export declare const sibling: import(".").Sibling;
+export declare const device: import("@luma.gl/core").Device;
+export declare function load(): Promise<typeof import("./shaders/vs.glsl")>;
+export type { Index } from "..";`;
+
 const testCases = [
   {
     title: 'add default extension to js imports',
@@ -55,6 +64,19 @@ export { vs, Shader };`
 const throttle = await import("lodash.throttle");
 const Matrix4 = import("./math/matrix4.js");
 import("./shaders.js").then((modules) => { });`
+  },
+  {
+    title: 'import types and directory imports in d.ts',
+    config: {afterDeclarations: true},
+    input: input3,
+    output: `\
+export declare const defaultProps: Required<import("./canvas-surface.js").CanvasProps>;
+export declare const props: import("../../index.js").LightingProps;
+export declare const parent: typeof import("../index.js");
+export declare const sibling: import("./index.js").Sibling;
+export declare const device: import("@luma.gl/core").Device;
+export declare function load(): Promise<typeof import("./shaders/vs.glsl")>;
+export type { Index } from "../index.js";`
   }
 ];
 
