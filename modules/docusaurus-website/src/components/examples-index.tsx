@@ -7,7 +7,7 @@ import {isMobile} from './common.js';
 
 const ExampleHeader = styled.div`
   font: bold 20px/28px var(--ifm-font-family-base);
-  color: var(--ifm-color-gray-800);
+  color: var(--ifm-heading-color);
   margin: 0 20px;
   border-bottom: 1px solid 20px;
   display: inline-block;
@@ -73,6 +73,18 @@ const ExampleTitle = styled.div`
   transition-timing-function: var(--ifm-transition-timing-default);
   &:hover {
     opacity: 1;
+  }
+  /* Touch screens cannot hover, so show the title as a caption under the thumbnail. */
+  @media (hover: none) {
+    position: static;
+    opacity: 1;
+    width: auto;
+    height: auto;
+    border: 0;
+    color: var(--ifm-font-color-base);
+    font-size: 14px;
+    line-height: 1.3;
+    padding: 6px 2px 10px;
   }
 `;
 
