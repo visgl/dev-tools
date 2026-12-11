@@ -48,7 +48,7 @@
     "@vitest/browser-playwright": "^5.0.2",
     "esbuild": "^0.28.1",
     "esbuild-plugin-external-global": "^1.0.1",
-    "glob": "^7.1.4",
+    "glob": "^14.0.6",
     "lerna": "^10.1.2",
     "minimatch": "^3.0.0",
     "semver": "^7.6.0",
