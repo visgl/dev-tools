@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 
-import fs from 'fs';
-import {resolve} from 'path';
-import glob from 'glob';
-import {execSync} from 'child_process';
+import fs from 'node:fs';
+import {resolve} from 'node:path';
+import {execSync} from 'node:child_process';
 
-const packageJsonFiles = glob.sync(resolve('**/package.json'), {ignore: '**/node_modules/**'});
+const packageJsonFiles = fs
+  .globSync('**/package.json', {exclude: ['**/node_modules/**']})
+  .map((file) => resolve(file));
 console.log(packageJsonFiles);
 
 function getVersions(packageName) {
