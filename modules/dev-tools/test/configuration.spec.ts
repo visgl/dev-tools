@@ -6,6 +6,7 @@ import {
   getCJSExportConfig,
   parseBundleArguments
 } from '../src/configuration/get-esbuild-config.js';
+import getAliases from '../src/helpers/aliases.js';
 import {execFileSync} from 'node:child_process';
 import {build} from 'esbuild';
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
@@ -168,6 +169,34 @@ test('dev-tools#getCJSExportConfig keeps workspace packages out of the bundle', 
     const output = readFileSync(path.join(fixtureDirectory, 'dist', 'index.cjs'), 'utf8');
     expect(output).toContain('require("@example/sibling")');
     expect(output).not.toContain('incorrectly bundled');
+  } finally {
+    rmSync(fixtureDirectory, {recursive: true, force: true});
+  }
+});
+
+test('dev-tools#getAliases leaves unbuilt modules out of dist aliases', () => {
+  const fixtureDirectory = mkdtempSync(path.join(tmpdir(), 'ocular-aliases-'));
+
+  try {
+    // One built and one unbuilt workspace module.
+    for (const name of ['built', 'unbuilt']) {
+      mkdirSync(path.join(fixtureDirectory, 'modules', name, 'src'), {recursive: true});
+      writeFileSync(
+        path.join(fixtureDirectory, 'modules', name, 'package.json'),
+        JSON.stringify({name: `@example/${name}`})
+      );
+    }
+    mkdirSync(path.join(fixtureDirectory, 'modules', 'built', 'dist'));
+
+    const distAliases = getAliases('dist', fixtureDirectory);
+    expect(distAliases).toEqual({
+      '@example/built': path.join(fixtureDirectory, 'modules', 'built', 'dist')
+    });
+
+    const sourceAliases = getAliases('src', fixtureDirectory);
+    expect(sourceAliases['@example/unbuilt']).toBe(
+      path.join(fixtureDirectory, 'modules', 'unbuilt', 'src')
+    );
   } finally {
     rmSync(fixtureDirectory, {recursive: true, force: true});
   }

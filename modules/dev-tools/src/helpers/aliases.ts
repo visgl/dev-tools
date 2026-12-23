@@ -51,6 +51,13 @@ function getSubmodules(packageRoot: string): {[name: string]: ModuleInfo} {
   return submodules;
 }
 
+/**
+ * Returns aliases from each workspace module's name to its `src` folder, or to its built
+ * `dist` folder in `dist` mode. Modules with no `dist` folder are left out in `dist` mode.
+ * @param mode Whether to alias modules to their sources or their build output.
+ * @param packageRoot Root of the repository, which may hold a `modules` folder.
+ * @returns Aliases keyed by package name.
+ */
 export default function getAliases(
   mode: 'src' | 'dist',
   packageRoot: string = process.env.PWD!
@@ -67,11 +74,16 @@ export default function getAliases(
     }
 
     if (mode === 'dist') {
-      aliases[moduleName] = getValidPath(
+      const distPath = getValidPath(
         resolve(path, 'dist/es5'),
         resolve(path, 'dist/esm'),
         resolve(path, 'dist')
-      )!;
+      );
+      // An unbuilt module gets no alias, so bundlers resolve it from node_modules
+      // instead of failing on a null alias.
+      if (distPath) {
+        aliases[moduleName] = distPath;
+      }
     } else {
       aliases[moduleName] = resolve(path, 'src');
     }
