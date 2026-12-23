@@ -14,6 +14,16 @@ afterEach(() => {
   }
 });
 
+/**
+ * The environment without the variables git sets while it runs a hook, such as `GIT_INDEX_FILE`.
+ * With them, the git commands below write to the index of the repository being committed to.
+ */
+function getEnvironmentOutsideGitHook(): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))
+  );
+}
+
 function setup() {
   const cwd = mkdtempSync(join(tmpdir(), 'ocular-publish-'));
   directories.push(cwd);
@@ -25,7 +35,8 @@ function setup() {
   writeFileSync(manifest, original);
   writeFileSync(join(cwd, 'package.json'), '{"private":true}\n');
   writeFileSync(join(cwd, 'README.md'), 'original\n');
-  const git = (...args: string[]) => execFileSync('git', args, {cwd, encoding: 'utf8'});
+  const git = (...args: string[]) =>
+    execFileSync('git', args, {cwd, encoding: 'utf8', env: getEnvironmentOutsideGitHook()});
   git('init', '--quiet');
   git('add', '.');
   git(
@@ -63,7 +74,7 @@ fi`
     spawnSync('bash', [publishScript, 'from-git'], {
       cwd,
       encoding: 'utf8',
-      env: {...process.env, PATH: `${bin}:${process.env.PATH}`, ...env}
+      env: {...getEnvironmentOutsideGitHook(), PATH: `${bin}:${process.env.PATH}`, ...env}
     });
   return {cwd, manifest, original, git, run};
 }

@@ -1,5 +1,7 @@
 /**
  * TypeScript transform to append file extension to import statements in the compiled JS files
+ * and to imports, including inline `import("./module")` types, in declaration files.
+ * An import of a directory is resolved to its index file: `'..'` => `'../index.js'`.
  * Usage with ts-patch:
    {
       "plugins": [
@@ -39,14 +41,39 @@ export default function (
     extMappings.set(base, addition);
   }
 
-  function shouldMutateImportSource(node: Node | undefined): string | false {
+  /** Source file extensions that a module specifier without an extension can resolve to */
+  const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.d.ts', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
+
+  /** Returns true if a relative module specifier resolves to a directory rather than a file */
+  function isDirectoryImport(specifier: string, sourceFileName: string): boolean {
+    // `.`, `..`, `../..` and specifiers with a trailing slash can only be directories
+    if (/(^|\/)\.\.?$/.test(specifier) || specifier.endsWith('/')) return true;
+    const resolved = path.resolve(path.dirname(sourceFileName), specifier);
+    if (SOURCE_EXTENSIONS.some((ext) => ts.sys.fileExists(resolved + ext))) return false;
+    return ts.sys.directoryExists(resolved);
+  }
+
+  function shouldMutateImportSource(
+    node: Node | undefined,
+    sourceFile: SourceFile
+  ): string | false {
     if (!node || !ts.isStringLiteral(node)) return false;
+    const specifier = node.text;
     // only when path is relative
-    if (!node.text.startsWith('./') && !node.text.startsWith('../')) return false;
+    const isRelative =
+      specifier === '.' ||
+      specifier === '..' ||
+      specifier.startsWith('./') ||
+      specifier.startsWith('../');
+    if (!isRelative) return false;
+    // a directory import needs its index file spelled out
+    if (extMappings.has('') && isDirectoryImport(specifier, sourceFile.fileName)) {
+      return `${specifier.replace(/\/$/, '')}/index${extMappings.get('')}`;
+    }
     // only when module specifier has accepted extension
-    const ext = path.extname(node.text);
+    const ext = path.extname(specifier);
     if (!extMappings.has(ext)) return false;
-    return node.text + extMappings.get(ext);
+    return specifier + extMappings.get(ext);
   }
 
   return (ctx: TransformationContext) => {
@@ -55,7 +82,7 @@ export default function (
     return (sourceFile: SourceFile) => {
       function visit(node: Node): Node {
         if (ts.isImportDeclaration(node)) {
-          const newImportSource = shouldMutateImportSource(node.moduleSpecifier);
+          const newImportSource = shouldMutateImportSource(node.moduleSpecifier, sourceFile);
           if (newImportSource) {
             const newModuleSpecifier = factory.createStringLiteral(newImportSource);
             node = factory.updateImportDeclaration(
@@ -67,7 +94,7 @@ export default function (
             );
           }
         } else if (ts.isExportDeclaration(node)) {
-          const newImportSource = shouldMutateImportSource(node.moduleSpecifier);
+          const newImportSource = shouldMutateImportSource(node.moduleSpecifier, sourceFile);
           if (newImportSource) {
             const newModuleSpecifier = factory.createStringLiteral(newImportSource);
             node = factory.updateExportDeclaration(
@@ -83,11 +110,25 @@ export default function (
           ts.isCallExpression(node) &&
           node.expression.kind === ts.SyntaxKind.ImportKeyword
         ) {
-          const newImportSource = shouldMutateImportSource(node.arguments[0]);
+          const newImportSource = shouldMutateImportSource(node.arguments[0], sourceFile);
           if (newImportSource) {
             const newArgs = node.arguments.slice();
             newArgs[0] = factory.createStringLiteral(newImportSource);
             node = factory.updateCallExpression(node, node.expression, node.typeArguments, newArgs);
+          }
+        } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+          // Inline `import("./module").Type`, which the compiler writes into declarations
+          // for inferred types
+          const newImportSource = shouldMutateImportSource(node.argument.literal, sourceFile);
+          if (newImportSource) {
+            node = factory.updateImportTypeNode(
+              node,
+              factory.createLiteralTypeNode(factory.createStringLiteral(newImportSource)),
+              node.attributes,
+              node.qualifier,
+              node.typeArguments,
+              node.isTypeOf
+            );
           }
         }
 
